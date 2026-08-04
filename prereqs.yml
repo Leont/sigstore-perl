@@ -1,0 +1,3 @@
+runtime:
+  requires:
+    IO::Socket::SSL: 0
