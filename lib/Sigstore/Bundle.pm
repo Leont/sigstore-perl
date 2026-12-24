@@ -109,6 +109,17 @@ sub verify_file($self, $target_file, $trusted_root, %options) {
 	return $self->verify($content, $trusted_root, %options);
 }
 
+my sub get_dsse_digest_algorithm($pubkey) {
+	return 'SHA2_256' if $pubkey->get_type_name ne 'EC';
+	my $curve = $pubkey->get_param('group') or croak 'Curve undefined';
+	state %hash_for_curve = (
+		prime256v1 => 'SHA2_256',
+		secp384r1  => 'SHA2_384',
+		secp521r1  => 'SHA2_512',
+	);
+	return $hash_for_curve{$curve} // die "No known hash for $curve";
+}
+
 my %dsse_hash_for = (
 	sha256 => $hash_for{SHA2_256},
 	sha384 => $hash_for{SHA2_384},
@@ -155,8 +166,8 @@ sub verify($self, $content, $trusted_root, %options) {
 		croak 'Inequal digest' unless $computed_hash eq $given_hash;
 
 		my $pae = dsse_pae($dsse->{payload_type}, $dsse->{payload});
-		$digest = $sha256->digest($pae);
-		$digest_algorithm = 'SHA2_256';
+		$digest_algorithm = get_dsse_digest_algorithm($pubkey);
+		$digest = $hash_for{$digest_algorithm}->digest($pae);
 		croak 'Incorrect signature' unless $pk_ctx->verify($dsse->{signatures}[0], $digest);
 		$signature = $dsse->{signatures}[0];
 	}
